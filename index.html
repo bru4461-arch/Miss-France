@@ -120,6 +120,7 @@ nav a:hover{background:#ffffff1a}
 <p class="status" id="status"></p>
 <p class="msg" id="net"></p>
 <p class="msg" id="mine"></p>
+<div class="row"><button id="auto">Remplir mes pronos avec mes meilleures notes</button></div>
 <div class="who" id="who"></div>
 <div class="box hostp hide" id="hostPanel" style="margin-top:18px"></div>
 </div>
@@ -149,6 +150,7 @@ nav a:hover{background:#ffffff1a}
 .acts button{flex:1;font-size:14px;padding:8px 10px}
 .acts button[aria-pressed=true]{background:var(--rose);color:#fff;border-color:var(--rose)}
 .acts button.heart[aria-pressed=true]{background:#e2b85a;color:#3b2603;border-color:#b8862b}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;align-items:center}.tabs button[aria-pressed=true]{background:var(--wine);color:#fff;border-color:var(--wine)}.tabs span{font-size:14px;color:var(--soft)}
 .ops{font-size:13px;color:var(--soft);border-top:1px solid var(--line);padding-top:8px}
 .ops b{color:var(--ink)}
 </style>
@@ -156,6 +158,7 @@ nav a:hover{background:#ffffff1a}
 <h2 id="candTitle">Les 31 candidates</h2>
 <p class="lead" id="candLead">Note chaque Miss sur 20 et laisse un avis rapide. Rejoins un salon pour faire tes pronos.</p>
 <div class="bar"><input id="q" type="search" placeholder="Chercher une région ou un prénom"><button id="allBtn" aria-pressed="false">Voir aussi les éliminées</button><button id="sortBtn">Trier par note du groupe</button></div>
+<div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"></div>
 </div></section>
 
@@ -253,18 +256,26 @@ const rr=rk(r.rank);if(rr.every(isIdx)){const pr=rk(p.rank);let k=0;rr.forEach((
 o.t=o.a+o.b+o.c+o.h;return o};
 
 /* --- avis du groupe --- */
-const groupAvg=i=>{const v=Object.values(players).map(p=>p.notes&&p.notes[i]).filter(n=>typeof n==="number"&&n>=0&&n<=20);return v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
+const tabs=()=>salon&&Array.isArray(salon.tabs)&&salon.tabs.length?salon.tabs.filter(t=>typeof t==="string").slice(0,12):["Tableau 1"];
+let curTab=null,lastTabs=1;const ctab=()=>{const n=tabs().length;return curTab==null||curTab>=n?n-1:curTab};
+const normNotes=o=>{const r={};if(!o||typeof o!=="object")return r;const flat=Object.values(o).some(v=>typeof v==="number");const src=flat?{0:o}:o;
+ for(const[t,m]of Object.entries(src)){if(!/^\d+$/.test(t)||+t>11||!m||typeof m!=="object")continue;const x={};for(const[k,v]of Object.entries(m))if(isIdx(+k)&&Number.isInteger(v)&&v>=0&&v<=20)x[k]=v;if(Object.keys(x).length)r[t]=x}return r};
+const avgOf=(notes,i)=>{const v=Object.values(notes||{}).map(m=>m[i]).filter(n=>typeof n==="number");return v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
+const groupAvg=i=>{const v=Object.values(players).map(p=>avgOf(normNotes(p.notes),i)).filter(Boolean).map(x=>x.m);return v.length?{m:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
+const myAvg=i=>avgOf(mine.notes,i);
 const groupAvis=i=>Object.values(players).filter(p=>p.avis&&typeof p.avis[i]==="string"&&p.avis[i].trim()).map(p=>[p.name,p.avis[i]]);
 
 /* --- cartes --- */
 const grid=$("grid");let dirty=false;
 const drawGrid=()=>{if(grid.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName)){dirty=true;return}dirty=false;
+{const n=tabs().length;if(n>lastTabs)curTab=null;lastTabs=n}
 const q=$("q").value.trim().toLowerCase(),ph=phase(),open=isOpen()&&me.code;
 let list=(showAll?C.map((_,i)=>i):pool()).filter(i=>(C[i][0]+" "+C[i][1]).toLowerCase().includes(q));
-if(bySort)list.sort((a,b)=>((groupAvg(b)||{m:-1}).m-(groupAvg(a)||{m:-1}).m)||((mine.notes[b]??-1)-(mine.notes[a]??-1)));
+if(bySort)list.sort((a,b)=>((groupAvg(b)||{m:-1}).m-(groupAvg(a)||{m:-1}).m)||(((myAvg(b)||{m:-1}).m)-((myAvg(a)||{m:-1}).m)));
 $("candTitle").textContent=ph===1||!salon?"Les 31 candidates":ph===2?"Les 12 demi-finalistes":ph===3?"Les 5 finalistes":"Le podium";
-$("candLead").textContent=!me.code?"Note chaque Miss sur 20 et laisse un avis rapide. Rejoins un salon pour faire tes pronos.":ph===1?"Choisis ton top 12 et ton coup de cœur (ta gagnante dès maintenant), note chaque Miss sur 20 et laisse un avis.":ph===2?"Choisis les 5 Miss qui iront en finale.":ph===3?"Classe les 5 finalistes : Miss France, puis de la 1re à la 4e dauphine.":"C'est fini ! Retrouve le classement plus bas.";
+$("candLead").textContent=!me.code?"Note chaque Miss sur 20 et laisse un avis rapide. Rejoins un salon pour faire tes pronos.":ph===1?"Choisis ton top 12 et ton coup de cœur (ta gagnante dès maintenant), note chaque Miss sur 20 à chaque tableau et laisse un avis.":ph===2?"Choisis les 5 Miss qui iront en finale.":ph===3?"Classe les 5 finalistes : Miss France, puis de la 1re à la 4e dauphine.":"C'est fini ! Retrouve le classement plus bas.";
 const r=res();
+$("tabs").innerHTML=`<span>Je note :</span>`+tabs().map((t,k)=>`<button data-tab="${k}" aria-pressed="${k===ctab()}">${esc(t)}</button>`).join("");
 grid.innerHTML=list.length?list.map(i=>{const c=C[i],g=groupAvg(i),out=elim(i);
 const src=PHOTO[i]||"";const ph_=src?`<img src="${src}" alt="Miss ${esc(c[0])}" loading="lazy">`:`<span>${esc(c[1].split(" ").map(w=>w[0]).slice(0,2).join(""))}</span>`;
 const rr=rk(r.rank),bp=rr.indexOf(i);const badge=bp===0?"Miss France 2027":bp>0?PL[bp]:"";
@@ -277,7 +288,7 @@ const sel=(ph===1&&mine.p1.includes(i))||(ph===2&&mine.p2.includes(i))||(ph===3&
 const others=groupAvis(i).filter(([n])=>n!==me.name).slice(0,4);
 return `<article class="c${sel&&me.code?" sel":""}${out?" out":""}"><div class="ph">${ph_}${g?`<span class="avg">${g.m.toFixed(1)}/20 · ${g.n}</span>`:""}${badge?`<span class="badge">${badge}</span>`:""}</div>
 <div class="cb"><span class="r">Miss ${esc(c[0])}</span><h3>${esc(c[1])}</h3><p>${c[2]} ans · ${esc(c[3])}</p>
-<div class="row"><label for="n${i}" style="font-size:14px">Ma note</label><select id="n${i}" data-note="${i}"><option value="">–</option>${Array.from({length:21},(_,k)=>`<option ${mine.notes[i]===k?"selected":""}>${k}</option>`).join("")}</select><span style="color:var(--soft);font-size:14px">/20</span></div>
+<div class="row"><label for="n${i}" style="font-size:14px">${esc(tabs()[ctab()])}</label><select id="n${i}" data-note="${i}"><option value="">–</option>${Array.from({length:21},(_,k)=>`<option ${(mine.notes[ctab()]||{})[i]===k?"selected":""}>${k}</option>`).join("")}</select><span style="color:var(--soft);font-size:14px">/20${myAvg(i)?` · ma moyenne ${myAvg(i).m.toFixed(1)} (${myAvg(i).n} tab.)`:""}</span></div>
 <input type="text" id="a${i}" data-avis="${i}" maxlength="50" placeholder="Mon avis en deux mots" value="${esc(mine.avis[i]||"")}">
 ${others.length?`<div class="ops">${others.map(([n,a])=>`<b>${esc(n)}</b> : ${esc(a)}`).join("<br>")}</div>`:""}
 ${acts?`<div class="acts">${acts}</div>`:""}</div></article>`}).join(""):`<p class="lead">Aucune candidate ne correspond.</p>`};
@@ -285,7 +296,7 @@ grid.addEventListener("focusout",()=>setTimeout(()=>{if(dirty)drawGrid()},0));
 
 const saveMine=()=>{if(me.code)ls.set("mf27p-"+me.code,mine);else ls.set("mf27solo",{notes:mine.notes,avis:mine.avis});pushPresence()};
 grid.addEventListener("change",e=>{const t=e.target;
-if(t.dataset.note!=null){const i=+t.dataset.note;if(t.value==="")delete mine.notes[i];else mine.notes[i]=+t.value;saveMine()}
+if(t.dataset.note!=null){const i=+t.dataset.note,k=ctab();const m={...(mine.notes[k]||{})};if(t.value==="")delete m[i];else m[i]=+t.value;mine.notes={...mine.notes,[k]:m};saveMine();t.blur();drawGrid()}
 if(t.dataset.avis!=null){const i=+t.dataset.avis,v=t.value.trim().slice(0,50);if(v)mine.avis[i]=v;else delete mine.avis[i];saveMine()}
 if(t.dataset.rank!=null&&isOpen()){const i=+t.dataset.rank;mine.rank=mine.rank.map(v=>v===i?null:v);if(t.value!==""){mine.rank[+t.value]=i}saveMine();t.blur();drawGrid();drawSalon()}});
 grid.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b||!isOpen())return;const i=+b.dataset.i,a=b.dataset.a;
@@ -294,6 +305,14 @@ if(a==="p2"){if(mine.p2.includes(i))mine.p2=mine.p2.filter(x=>x!==i);else if(min
 if(a==="heart")mine.heart=mine.heart===i?null:i;
 saveMine();drawGrid();drawSalon()});
 $("q").addEventListener("input",drawGrid);
+$("auto").onclick=()=>{if(!isOpen())return flash("Les pronos sont fermés pour cette étape.");const ph=phase();
+ const ranked=pool().map(i=>[i,myAvg(i)]).filter(x=>x[1]).sort((a,b)=>b[1].m-a[1].m||b[1].n-a[1].n).map(x=>x[0]);
+ if(!ranked.length)return flash("Note d'abord quelques Miss pour que je puisse classer.");
+ if(ph===1){mine.p1=ranked.slice(0,12);if(!isIdx(mine.heart))mine.heart=ranked[0]}
+ if(ph===2)mine.p2=ranked.slice(0,5);
+ if(ph===3)mine.rank=rk([...ranked.slice(0,5),null,null,null,null,null].slice(0,5));
+ saveMine();drawGrid();drawSalon();flash(ranked.length<(ph===1?12:5)?"Pronos remplis avec tes notes, mais il te manque des Miss notées : complète à la main.":"Pronos remplis avec tes meilleures notes. Tu peux encore les modifier.")};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=+b.dataset.tab;curTab=k===tabs().length-1?null:k;drawGrid()});
 $("allBtn").onclick=e=>{showAll=!showAll;e.target.setAttribute("aria-pressed",showAll);e.target.textContent=showAll?"Seulement celles en course":"Voir aussi les éliminées";drawGrid()};
 $("sortBtn").onclick=e=>{bySort=!bySort;e.target.textContent=bySort?"Ordre des régions":"Trier par note du groupe";drawGrid()};
 let ft;const flash=t=>{$("mine").textContent=t;clearTimeout(ft);ft=setTimeout(drawSalon,2500)};
@@ -307,12 +326,13 @@ $("steps").innerHTML=[1,2,3,4].map(k=>`<div class="${k===ph?"now":k<ph?"done":""
 $("status").textContent=ph===4?"Élection terminée, place au classement !":isOpen()?`Pronos ${STEP[ph]} ouverts`:`Pronos ${STEP[ph]} fermés, on attend les résultats`;
 const mk=ph===1?`Ton top 12 : ${mine.p1.length}/12 · coup de cœur : ${isIdx(mine.heart)?C[mine.heart][0]:"à choisir"}`:ph===2?`Ton top 5 : ${mine.p2.length}/5`:ph===3?`Ton classement : ${mine.rank.filter(isIdx).length}/5 · Miss France : ${isIdx(mine.rank[0])?C[mine.rank[0]][0]:"à choisir"}`:"";
 const saved=players[me.pid];const ok=saved&&JSON.stringify([idxArr(saved.p1),saved.heart??null,idxArr(saved.p2),rk(saved.rank)])===JSON.stringify([mine.p1,mine.heart,mine.p2,rk(mine.rank)]);
+$("auto").classList.toggle("hide",!(isOpen()&&ph<4));
 $("mine").textContent=mk?`${mk}${isOpen()?(ok?" · enregistré":" · envoi à l'hôte…"):""}`:"";
 const on=new Set(online);
 $("who").innerHTML=Object.entries(players).map(([k,p])=>`<span class="${on.has(k)?"on":""}">${esc(p.name)}${k===me.pid?" (toi)":""}</span>`).join("");
 drawHost()};
 
-const drawHost=()=>{const hp=$("hostPanel");if(!isHost||!salon){hp.classList.add("hide");return}hp.classList.remove("hide");
+const drawHost=()=>{const hp=$("hostPanel");if(document.activeElement&&document.activeElement.id==="tabName")return;if(!isHost||!salon){hp.classList.add("hide");return}hp.classList.remove("hide");
 const ph=phase(),r=res();let h=`<h3>Panneau de l'hôte</h3>`;
 if(ph===4){h+=`<p>Élection terminée. Tu peux corriger la dernière étape si besoin.</p><div class="row"><button id="hBack">Corriger la finale</button></div>`}
 else if(isOpen()){h+=`<p>Les joueurs font leurs pronos ${STEP[ph]}. Ferme les pronos quand l'annonce arrive à la télé.</p><div class="row"><button class="main" id="hClose">Fermer les pronos ${STEP[ph]}</button>${ph>1?`<button id="hBack">Revenir à l'étape d'avant</button>`:""}</div>`}
@@ -322,6 +342,7 @@ else{const cand=ph===1?C.map((_,i)=>i):ph===2?idxArr(r.t12):idxArr(r.t5);
  const ready=ph===1?draft.t12.length===12:ph===2?draft.t5.length===5:draft.rank.every(isIdx);
  h+=`<p>${need} (${n}), puis valide pour passer à la suite.</p><div class="chips">${cand.map(i=>{const on=ph===1?draft.t12.includes(i):ph===2?draft.t5.includes(i):false;const dp=ph===3?draft.rank.indexOf(i):-1;const cl=ph===3?(dp===0?"w":dp>0?"d":""):on?"on":"";return `<button class="chip ${cl}" data-h="${i}">${esc(C[i][0])}<small>${dp>=0?PL[dp]:esc(C[i][1])}</small></button>`}).join("")}</div>
  <div class="row"><button class="main" id="hOk" ${ready?"":"disabled"}>Valider ${ph===3?"le résultat final":"le "+STEP[ph]}</button><button id="hOpen">Rouvrir les pronos</button></div>`}
+h+=`<div class="row" style="margin-top:10px"><input id="tabName" placeholder="Nom du prochain tableau (ex. Défilé régional)" maxlength="30" style="flex:1 1 220px"><button id="hTab">Nouveau tableau à noter</button></div><p class="msg">Tableaux : ${tabs().map(esc).join(" · ")}</p>`;
 h+=`<p class="msg" id="hmsg"></p>`;hp.innerHTML=h};
 
 $("hostPanel").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!salon||!isHost)return;const ph=phase();
@@ -331,6 +352,7 @@ if(b.dataset.h!=null){const i=+b.dataset.h;
  if(ph===3){const k=draft.rank.indexOf(i);if(k>=0)draft.rank[k]=null;else{const f=draft.rank.indexOf(null);if(f>=0)draft.rank[f]=i}}
  return drawHost()}
 const r={...res()};let next=null;
+if(b.id==="hTab"){const nm=($("tabName").value.trim()||`Tableau ${tabs().length+1}`).slice(0,30);if(tabs().length>=12)return;next={...salon,tabs:[...tabs(),nm]}}
 if(b.id==="hClose")next={...salon,open:false};
 if(b.id==="hOpen")next={...salon,open:true};
 if(b.id==="hOk"){if(ph===1)r.t12=draft.t12;if(ph===2)r.t5=draft.t5;if(ph===3)r.rank=rk(draft.rank);next={...salon,r,phase:ph+1,open:ph<3}}
@@ -351,7 +373,7 @@ const setNet=t=>{$("net").textContent=t;if(!salon)$("jmsg").textContent=t};
 const okPid=p=>typeof p==="string"&&/^[a-z0-9]{4,16}$/.test(p);
 const myPicks=()=>({p1:mine.p1,heart:mine.heart,p2:mine.p2,rank:mine.rank,notes:mine.notes,avis:mine.avis});
 const ingest=(pid,name,s)=>{s=s&&typeof s==="object"?s:{};const ph=phase(),open=isOpen();const old=hs.players[pid]||{p1:[],heart:null,p2:[],rank:[]};
- const notes={};for(const[k,v]of Object.entries(s.notes||{}))if(isIdx(+k)&&Number.isInteger(v)&&v>=0&&v<=20)notes[k]=v;
+ const notes=normNotes(s.notes);
  const avis={};for(const[k,v]of Object.entries(s.avis||{}))if(isIdx(+k)&&typeof v==="string")avis[k]=v.slice(0,50);
  const n={name:String(name).slice(0,20)||"Joueur",p1:idxArr(old.p1),heart:isIdx(old.heart)?old.heart:null,p2:idxArr(old.p2),rank:rk(old.rank),notes,avis};
  if(open&&ph===1){n.p1=idxArr(s.p1).slice(0,12);n.heart=isIdx(s.heart)?s.heart:null}
@@ -387,7 +409,7 @@ const startHost=code=>{isHost=true;hs=ls.get("mf27host-"+code,null)||{salon:{pha
   else setNet("Souci de connexion, nouvel essai…")})};
 
 const applyState=m=>{if(!m.salon||typeof m.salon!=="object")return;const d=m.salon;
- salon={phase:[1,2,3,4].includes(d.phase)?d.phase:1,open:!!d.open,r:d.r&&typeof d.r==="object"?d.r:{}};
+ salon={phase:[1,2,3,4].includes(d.phase)?d.phase:1,open:!!d.open,r:d.r&&typeof d.r==="object"?d.r:{},tabs:Array.isArray(d.tabs)?d.tabs.filter(t=>typeof t==="string").map(t=>t.slice(0,30)).slice(0,12):undefined};
  players={};if(m.players&&typeof m.players==="object")for(const[k,v]of Object.entries(m.players))if(okPid(k)&&v&&typeof v.name==="string")players[k]=v;
  online=Array.isArray(m.online)?m.online.filter(okPid):[];
  if(!gotState){gotState=true;pushPresence()}
@@ -407,7 +429,7 @@ const startPlayer=code=>{isHost=false;gotState=false;setNet("Connexion au salon�
 
 const stop=()=>{clearTimeout(retry);if(peer)try{peer.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();salon=null;players={};online=[];isHost=false;hs=null;for(const k in lastRaw)delete lastRaw[k]};
 const enter=(code,host)=>{stop();me={...me,code};ls.set("mf27me",me);
- mine={...blank(),...ls.get("mf27p-"+code,{})};mine.p1=idxArr(mine.p1);mine.p2=idxArr(mine.p2);mine.rank=rk(mine.rank);
+ mine={...blank(),...ls.get("mf27p-"+code,{})};mine.p1=idxArr(mine.p1);mine.p2=idxArr(mine.p2);mine.rank=rk(mine.rank);mine.notes=normNotes(mine.notes);
  drawSalon();
  if(typeof Peer!=="function"){setNet("Impossible de charger le module de connexion. Vérifie ta connexion internet puis recharge.");return}
  if(host)startHost(code);else startPlayer(code)};
@@ -418,7 +440,7 @@ me={...me,name,host:null};enter(code,false)});
 $("createForm").addEventListener("submit",e=>{e.preventDefault();const name=$("cname").value.trim().slice(0,20);if(!name)return;
 const A="abcdefghjkmnpqrstuvwxyz23456789";const code=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join("");
 me={...me,name,host:code};enter(code,true)});
-$("leave").onclick=()=>{stop();me={...me,code:null,host:null};ls.set("mf27me",me);const s=ls.get("mf27solo",{});mine={...blank(),notes:s.notes||{},avis:s.avis||{}};$("lb").innerHTML=`<p class="lead">Le classement apparaît quand tu es dans un salon.</p>`;$("crown").textContent="";$("jmsg").textContent="";$("net").textContent="";drawSalon();drawGrid()};
+$("leave").onclick=()=>{stop();me={...me,code:null,host:null};ls.set("mf27me",me);const s=ls.get("mf27solo",{});mine={...blank(),notes:normNotes(s.notes),avis:s.avis||{}};$("lb").innerHTML=`<p class="lead">Le classement apparaît quand tu es dans un salon.</p>`;$("crown").textContent="";$("jmsg").textContent="";$("net").textContent="";drawSalon();drawGrid()};
 
 /* --- bingo (perso) --- */
 let BG=ls.get("mf27bingo",null);
@@ -432,7 +454,7 @@ $("bg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)re
 $("shuffle").onclick=()=>{newGrid();drawBingo()};$("bclear").onclick=()=>{BG.on=[];drawBingo()};
 
 /* --- démarrage --- */
-{const s=ls.get("mf27solo",{});mine={...blank(),notes:s.notes||{},avis:s.avis||{}}}
+{const s=ls.get("mf27solo",{});mine={...blank(),notes:normNotes(s.notes),avis:s.avis||{}}}
 if(me.name){$("jname").value=me.name;$("cname").value=me.name}
 drawGrid();drawSalon();drawBingo();
 if(me.code)enter(me.code,me.host===me.code);
