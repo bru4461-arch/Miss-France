@@ -312,7 +312,7 @@ $("auto").onclick=()=>{if(!isOpen())return flash("Les pronos sont fermés pour c
  if(ph===2)mine.p2=ranked.slice(0,5);
  if(ph===3)mine.rank=rk([...ranked.slice(0,5),null,null,null,null,null].slice(0,5));
  saveMine();drawGrid();drawSalon();flash(ranked.length<(ph===1?12:5)?"Pronos remplis avec tes notes, mais il te manque des Miss notées : complète à la main.":"Pronos remplis avec tes meilleures notes. Tu peux encore les modifier.")};
-$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=+b.dataset.tab;curTab=k===tabs().length-1?null:k;drawGrid()});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;const k=+b.dataset.tab;curTab=k===tabs().length-1?null:k;drawGrid();drawHost()});
 $("allBtn").onclick=e=>{showAll=!showAll;e.target.setAttribute("aria-pressed",showAll);e.target.textContent=showAll?"Seulement celles en course":"Voir aussi les éliminées";drawGrid()};
 $("sortBtn").onclick=e=>{bySort=!bySort;e.target.textContent=bySort?"Ordre des régions":"Trier par note du groupe";drawGrid()};
 let ft;const flash=t=>{$("mine").textContent=t;clearTimeout(ft);ft=setTimeout(drawSalon,2500)};
@@ -342,7 +342,7 @@ else{const cand=ph===1?C.map((_,i)=>i):ph===2?idxArr(r.t12):idxArr(r.t5);
  const ready=ph===1?draft.t12.length===12:ph===2?draft.t5.length===5:draft.rank.every(isIdx);
  h+=`<p>${need} (${n}), puis valide pour passer à la suite.</p><div class="chips">${cand.map(i=>{const on=ph===1?draft.t12.includes(i):ph===2?draft.t5.includes(i):false;const dp=ph===3?draft.rank.indexOf(i):-1;const cl=ph===3?(dp===0?"w":dp>0?"d":""):on?"on":"";return `<button class="chip ${cl}" data-h="${i}">${esc(C[i][0])}<small>${dp>=0?PL[dp]:esc(C[i][1])}</small></button>`}).join("")}</div>
  <div class="row"><button class="main" id="hOk" ${ready?"":"disabled"}>Valider ${ph===3?"le résultat final":"le "+STEP[ph]}</button><button id="hOpen">Rouvrir les pronos</button></div>`}
-h+=`<div class="row" style="margin-top:10px"><input id="tabName" placeholder="Nom du prochain tableau (ex. Défilé régional)" maxlength="30" style="flex:1 1 220px"><button id="hTab">Nouveau tableau à noter</button></div><p class="msg">Tableaux : ${tabs().map(esc).join(" · ")}</p>`;
+h+=`<div class="row" style="margin-top:10px"><input id="tabName" placeholder="Nom du tableau (ex. Défilé régional)" maxlength="30" style="flex:1 1 220px"><button id="hRen">Renommer « ${esc(tabs()[ctab()])} »</button><button id="hTab">Nouveau tableau à noter</button></div><p class="msg">Tableaux : ${tabs().map(esc).join(" · ")}. Pour renommer un autre tableau, sélectionne-le d'abord au-dessus des candidates.</p>`;
 h+=`<p class="msg" id="hmsg"></p>`;hp.innerHTML=h};
 
 $("hostPanel").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!salon||!isHost)return;const ph=phase();
@@ -352,6 +352,7 @@ if(b.dataset.h!=null){const i=+b.dataset.h;
  if(ph===3){const k=draft.rank.indexOf(i);if(k>=0)draft.rank[k]=null;else{const f=draft.rank.indexOf(null);if(f>=0)draft.rank[f]=i}}
  return drawHost()}
 const r={...res()};let next=null;
+if(b.id==="hRen"){const nm=$("tabName").value.trim().slice(0,30);if(!nm){$("hmsg").textContent="Écris d'abord le nouveau nom.";return}const k=ctab();next={...salon,tabs:tabs().map((t,j)=>j===k?nm:t)}}
 if(b.id==="hTab"){const nm=($("tabName").value.trim()||`Tableau ${tabs().length+1}`).slice(0,30);if(tabs().length>=12)return;next={...salon,tabs:[...tabs(),nm]}}
 if(b.id==="hClose")next={...salon,open:false};
 if(b.id==="hOpen")next={...salon,open:true};
